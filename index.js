@@ -1,162 +1,84 @@
-import express from "express";
-import http from "node:http";
-import path from "node:path";
-import cors from "cors";
-import { hostname } from "node:os";
+import express from 'express';
+import http from 'node:http';
 import { createBareServer } from "@tomphttp/bare-server-node";
-
-const ROOT_DIRECTORY = process.cwd();
-
-const webApplication = express();
-
-const networkServer = http.createServer();
-
-const tunnelGateway = createBareServer("/gateway/");
+import cors from 'cors';
+import path from 'node:path';
+import { hostname } from "node:os";
 
 const LISTEN_PORT = 8080;
+const ROOT_DIR = process.cwd();
 
-webApplication.use(express.json());
+const bareGateway = createBareServer('/gateway/');
+const webApp = express();
+const httpServer = http.createServer();
 
-webApplication.use(
-  express.urlencoded({
-    extended: true
-  })
-);
+webApp.use(express.json());
+webApp.use(express.urlencoded({ extended: true }));
+webApp.use(express.static(path.join(ROOT_DIR, 'public')));
+webApp.use('/assets', express.static(path.join(ROOT_DIR, 'uv')));
+webApp.use(cors());
 
-webApplication.use(cors());
-
-webApplication.use(
-  express.static(
-    path.join(ROOT_DIRECTORY, "public")
-  )
-);
-
-webApplication.use(
-  "/assets",
-  express.static(
-    path.join(ROOT_DIRECTORY, "assets")
-  )
-);
-
-webApplication.get("/", (request, response) => {
-  response.sendFile(
-    path.join(
-      ROOT_DIRECTORY,
-      "public",
-      "home.html"
-    )
-  );
-});
-
-webApplication.get("/navigator", (request, response) => {
-  response.sendFile(
-    path.join(
-      ROOT_DIRECTORY,
-      "public",
-      "navigator.html"
-    )
-  );
-});
-
-networkServer.on(
-  "request",
-  (request, response) => {
-
-    if (
-      tunnelGateway.shouldRoute(
-        request
-      )
-    ) {
-      tunnelGateway.routeRequest(
-        request,
-        response
-      );
-
-      return;
-    }
-
-    webApplication(
-      request,
-      response
-    );
-  }
-);
-
-networkServer.on(
-  "upgrade",
-  (request, socket, head) => {
-
-    if (
-      tunnelGateway.shouldRoute(
-        request
-      )
-    ) {
-      tunnelGateway.routeUpgrade(
-        request,
-        socket,
-        head
-      );
-
-      return;
-    }
-
-    socket.end();
-  }
-);
-
-networkServer.listen(
+const routes = [
   {
-    port: LISTEN_PORT
+    route: '/home',
+    file: 'index.html'
+  },
+  {
+    route: '/gateway',
+    file: 'proxy.html'
   }
-);
+];
 
-networkServer.on(
-  "listening",
-  () => {
-
-    const addressInfo =
-      networkServer.address();
-
-    console.log("");
-    console.log(
-      "Server Started"
-    );
-
-    console.log(
-      `http://localhost:${addressInfo.port}`
-    );
-
-    console.log(
-      `http://${hostname()}:${addressInfo.port}`
-    );
-
-    console.log(
-      `http://${addressInfo.address}:${addressInfo.port}`
-    );
-
-    console.log("");
-  }
-);
-
-function gracefulShutdown() {
-
-  console.log(
-    "Server stopping..."
-  );
-
-  networkServer.close();
-
-  tunnelGateway.close();
-
-  process.exit(0);
+for (const item of routes) {
+  webApp.get(item.route, (req, res) => {
+    res.sendFile(path.join(ROOT_DIR, 'public', item.file));
+  });
 }
 
-process.on(
-  "SIGINT",
-  gracefulShutdown
-);
+httpServer.on('request', (req, res) => {
+  if (bareGateway.shouldRoute(req)) {
+    bareGateway.routeRequest(req, res);
+    return;
+  }
 
-process.on(
-  "SIGTERM",
-  gracefulShutdown
-);
+  webApp(req, res);
+});
+
+httpServer.on('upgrade', (req, socket, head) => {
+  if (bareGateway.shouldRoute(req)) {
+    bareGateway.routeUpgrade(req, socket, head);
+    return;
+  }
+
+  socket.end();
+});
+
+httpServer.on('listening', () => {
+  const address = httpServer.address();
+
+  console.log('Listening on:');
+  console.log(`\thttp://localhost:${address.port}`);
+  console.log(`\thttp://${hostname()}:${address.port}`);
+  console.log(
+    `\thttp://${address.family === 'IPv6'
+      ? `[${address.address}]`
+      : address.address
+    }:${address.port}`
+  );
+});
+
+httpServer.listen({
+  port: LISTEN_PORT,
+});
+
+const closeServer = () => {
+  console.log('SIGTERM signal received: closing HTTP server');
+
+  httpServer.close();
+  bareGateway.close();
+
+  process.exit(0);
+};
+
+process.on('SIGINT', closeServer);
+process.on('SIGTERM', closeServer);
