@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="title" content="Light" />
+    <meta name="description" content="A fast, simple, and highly customizable proxy." />
+    <title>Bing</title>
+    <link rel="stylesheet" href="/assets/css/main.css" />
+    <link rel="icon" href="https://www.google.com/favicon.ico" type="image/x-icon" />
+</head>
+
+<body onload="startTime()">
+    <center>
+        <h3 style="
+                    margin-bottom: 30px;
+                    text-align: left;
+                    margin-left: 1%;
+                    margin-top: 10px;
+                ">
+        </h3>
+        Japanese Web Proxy
+        <div class="card" style="position: fixed">
+            
+                </h2>
+                <div class="searchbar" style="
+                            position: absolute;
+                            left: 50%;
+                            top: 50%;
+                            transform: translate(-50%, -50%);
+                        ">
+                    <div class="searchbar-wrapper">
+                        <div class="searchbar-left">
+                            <div class="search-icon-wrapper">
+                                <span class="search-icon searchbar-icon">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                                        <path
+                                            d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z">
+                                        </path>
+                                    </svg>
+                                </span>
+                            </div>
+                        </div>
+
+                        <form id="uv-form" class="searchbar-center">  
+                          <div class="searchbar-input-spacer"></div>
+                            <input id="uv-address" type="text" class="searchbar-input"
+                                maxlength="2048" autocapitalize="off" autocomplete="off" title="Search" role="combobox"
+                                placeholder="Search Anything" />
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="blob"></div>
+        </div>
+        <center></center>
+    </center>
+    <div style="position: absolute; bottom: 20px; left: 20px">
+        <label class="container" title="Click for dark/light mode">
+            <input checked="checked" type="checkbox" id="backgroundToggle" />
+            
+        </label>
+         <div
+                class="group"
+                style="
+                    position: fixed;
+                    bottom: 4px;
+                    left: 43px;
+                    padding-top: 2px;
+                    padding-left: 2px;
+                    padding-right: 2px;
+                ">
+                
+            </div>   
+        </div>
+        <div style="position: absolute; top: 10px; right: 10px" class="group">
+            <img
+                src="/assets/imgs/help.png"
+                alt="Question mark"
+                title="What is Light?"
+                class="icon"
+                style="width: 23px"
+                onclick="alert('ようこそJapanese Web Proxyへ！履歴無しで見るには右上の目を押してね。');" />
+            <img
+                src="/assets/imgs/hide.png"
+                alt="Cloak"
+                title="Cloak"
+                class="icon"
+                style="width: 23px"
+                onclick="openGame();" />
+        </div>
+        <div
+            style="
+                position: absolute;
+                bottom: 10px;
+                right: 10px;
+                padding-top: 5px;
+                padding-bottom: 2px;
+            ">
+            <div id="background"></div>
+            <input type="file" id="file-input" accept="image/*" />
+        </div></body>
+<script src="/uv/uv.bundle.js"></script>
+<script src="/uv/uv.config.js"></script>
+<script>
+"use strict";
+
+/**
+ * @type {HTMLFormElement}
+ */
+const form = document.getElementById("uv-form");
+/**
+ * @type {HTMLInputElement}
+ */
+const address = document.getElementById("uv-address");
+/**
+ * @type {HTMLInputElement}
+ */
+const searchEngine = document.getElementById("uv-search-engine");
+/**
+ * @type {HTMLParagraphElement}
+ */
+const error = document.getElementById("uv-error");
+/**
+ * @type {HTMLPreElement}
+ */
+const errorCode = document.getElementById("uv-error-code");
+
+const input = document.querySelector("input");
+
+// crypts class definition
+class crypts {
+  static encode(str) {
+    return encodeURIComponent(
+      str
+        .toString()
+        .split("")
+        .map((char, ind) => (ind % 2 ? String.fromCharCode(char.charCodeAt() ^ 2) : char))
+        .join("")
+    );
+  }
+
+  static decode(str) {
+    if (str.charAt(str.length - 1) === "/") {
+      str = str.slice(0, -1);
+    }
+    return decodeURIComponent(
+      str
+        .split("")
+        .map((char, ind) => (ind % 2 ? String.fromCharCode(char.charCodeAt() ^ 2) : char))
+        .join("")
+    );
+  }
+}
+
+// Search function definition
+function search(input) {
+  input = input.trim();  // Trim the input to remove any whitespace
+  // Retrieve the search engine URL template from localStorage or use default
+  const searchTemplate = 'https://google.com/search?q=%s';
+
+  try {
+    // Try to treat the input as a URL
+    return new URL(input).toString();
+  } catch (err) {
+    // The input was not a valid URL; attempt to prepend 'http://'
+    try {
+      const url = new URL(`http://${input}`);
+      if (url.hostname.includes(".")) {
+        return url.toString();
+      }
+      throw new Error('Invalid hostname');  // Force jump to the next catch block
+    } catch (err) {
+      // The input was not a valid URL - treat as a search query
+      return searchTemplate.replace("%s", encodeURIComponent(input));
+    }
+  }
+}
+if ('serviceWorker' in navigator) {
+  var proxySetting = 'uv';
+  let swConfig = {
+    'uv': { file: '/uv/sw.js', config: __uv$config }
+  };
+
+  let { file: swFile, config: swConfigSettings } = swConfig[proxySetting];
+
+  navigator.serviceWorker.register(swFile, { scope: swConfigSettings.prefix })
+    .then((registration) => {
+      console.log('ServiceWorker registration successful with scope: ', registration.scope);
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        
+        let encodedUrl = swConfigSettings.prefix + crypts.encode(search(address.value));
+        location.href = encodedUrl;
+      });
+    })
+    .catch((error) => {
+      console.error('ServiceWorker registration failed:', error);
+    });
+}
+
+       const colorPicker = document.getElementById("colorPicker");
+        colorPicker.addEventListener("input", function () {
+            document.documentElement.style.setProperty(
+                "--theme-color",
+                colorPicker.value
+            );
+            localStorage.setItem("themeColor", colorPicker.value);
+        });
+
+        const savedColor = localStorage.getItem("themeColor");
+        if (savedColor) {
+            document.documentElement.style.setProperty(
+                "--theme-color",
+                savedColor
+            );
+            colorPicker.value = savedColor;
+        }
+
+        const colorPicker2 = document.getElementById("colorPicker2");
+        colorPicker2.addEventListener("input", function () {
+            document.documentElement.style.setProperty(
+                "--shadow-color",
+                colorPicker2.value
+            );
+            localStorage.setItem("shadowColor", colorPicker2.value);
+        });
+
+        const savedColor2 = localStorage.getItem("shadowColor");
+        if (savedColor2) {
+            document.documentElement.style.setProperty(
+                "--shadow-color",
+                savedColor2
+            );
+            colorPicker2.value = savedColor2;
+        }
+
+        const colorPicker3 = document.getElementById("colorPicker3");
+        colorPicker3.addEventListener("input", function () {
+            document.documentElement.style.setProperty(
+                "--shadow-color2",
+                colorPicker3.value
+            );
+            localStorage.setItem("shadowColor2", colorPicker3.value);
+        });
+
+        const savedColor3 = localStorage.getItem("shadowColor2");
+        if (savedColor3) {
+            document.documentElement.style.setProperty(
+                "--shadow-color2",
+                savedColor3
+            );
+            colorPicker3.value = savedColor3;
+        }
+
+        // Function to toggle the background color
+        function toggleBackground() {
+            // Check the current state of the checkbox
+            var isChecked = document.getElementById("backgroundToggle").checked;
+
+            // Set the background color based on the checkbox state
+            document.body.style.backgroundColor = isChecked ? "black" : "white";
+            document.body.style.color = isChecked ? "#fff" : "#4c4c4c";
+            
+
+            // Save the state to local storage
+            localStorage.setItem("backgroundToggle", isChecked);
+        }
+
+        // Function to load the saved background color
+        function loadBackground() {
+            // Get the saved state from local storage
+            var isChecked = localStorage.getItem("backgroundToggle") === "true";
+
+            // Set the checkbox state and background color
+            document.getElementById("backgroundToggle").checked = isChecked;
+            toggleBackground();
+        }
+
+        // Add event listener to the checkbox
+        document.addEventListener("DOMContentLoaded", function () {
+            var checkbox = document.getElementById("backgroundToggle");
+            checkbox.addEventListener("change", toggleBackground);
+
+            // Load the background color when the page is loaded
+            loadBackground();
+        });
+        // Check for saved background in localStorage
+        if (localStorage.getItem("backgroundImage")) {
+            document.getElementById("background").style.backgroundImage =
+                localStorage.getItem("backgroundImage");
+        }
+
+        document
+            .getElementById("upload-img")
+            .addEventListener("click", function () {
+                document.getElementById("file-input").click();
+            });
+
+        document
+            .getElementById("file-input")
+            .addEventListener("change", function (event) {
+                var file = event.target.files[0];
+                var reader = new FileReader();
+                reader.onload = function (e) {
+                    var backgroundImage = "url(" + e.target.result + ")";
+                    document.getElementById(
+                        "background"
+                    ).style.backgroundImage = backgroundImage;
+                    localStorage.setItem("backgroundImage", backgroundImage);
+                };
+                reader.readAsDataURL(file);
+            });
+
+        document
+            .getElementById("reset-img")
+            .addEventListener("click", function () {
+                // Reset the background to the default state
+                document.getElementById("background").style.backgroundImage =
+                    "";
+                localStorage.removeItem("backgroundImage");
+            });
+
+        function myClock() {
+            setTimeout(function () {
+                const d = new Date();
+                const n = d.toLocaleTimeString();
+                document.getElementById("time").innerHTML = n;
+                myClock();
+            }, 1000);
+        }
+        myClock();
+
+        var elem = document.documentElement;
+
+        function openFullscreen() {
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen();
+            } else if (elem.webkitRequestFullscreen) {
+                /* Safari */
+                elem.webkitRequestFullscreen();
+            } else if (elem.msRequestFullscreen) {
+                /* IE11 */
+                elem.msRequestFullscreen();
+            }
+        }
+
+        function closeFullscreen() {
+            if (document.exitFullscreen) {
+                document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+                /* Safari */
+                document.webkitExitFullscreen();
+            } else if (document.msExitFullscreen) {
+                /* IE11 */
+                document.msExitFullscreen();
+            }
+        }
+        document.addEventListener("DOMContentLoaded", () => {
+            const currentUrl = "https://desmos.com";
+            const defaultKey = "`";
+            let triggerKey = defaultKey;
+
+            function updateTriggerKey(value) {
+                triggerKey = value.slice(0, 1); // Limit to the first character
+            }
+
+            document
+                .getElementById("keyInput")
+                .addEventListener("input", (e) => {
+                    updateTriggerKey(e.target.value);
+                });
+
+            document
+                .getElementById("keyInput")
+                .addEventListener("keypress", (e) => {
+                    if (e.key === "Enter") {
+                        updateTriggerKey(e.target.value);
+                        e.preventDefault(); // Prevent form submission if inside a form
+                    }
+                });
+
+            document.addEventListener("keydown", (e) => {
+                if (e.key === triggerKey) {
+                    window.location.href = currentUrl;
+                }
+            });
+        });
+
+        function openGame() {
+            var win = window.open();
+            var url = window.location.href;
+            var iframe = win.document.createElement("iframe");
+            iframe.style.frameborder = "0";
+            iframe.style.marginwidth = "0";
+            iframe.style.width = "100%";
+            iframe.style.height = "100%";
+            iframe.style.border = "none";
+            iframe.style.position = "fixed";
+            iframe.style.inset = "0px";
+            iframe.style.outline = "none";
+            iframe.style.scrolling = "auto";
+            iframe.src = url;
+            win.document.title = "Google";
+            var link = win.document.createElement("link");
+            link.rel = "icon";
+            link.type = "image/x-icon";
+            link.href = "https://www.google.com/favicon.ico";
+            win.document.head.appendChild(link);
+            win.document.body.appendChild(iframe);
+        }
+</script>
+
+</html>
